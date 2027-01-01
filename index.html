@@ -115,7 +115,7 @@ async function api(d){if(!APP_URL)throw Error("Aplikasi belum dihubungkan (APP_U
 const baca=f=>new Promise((ok,no)=>{if(f.size>5*1048576)return no(Error("File maksimal 5 MB"));const r=new FileReader();r.onload=()=>ok({nama:f.name,tipe:f.type,data:r.result.split(",")[1]});r.onerror=no;r.readAsDataURL(f)});
 const isian=(n,l,t)=>`<label>${l}<br>${t==="area"?`<textarea name="${n}" rows="4" maxlength="${n==="pesan"?2000:20000}"></textarea>`:`<input name="${n}" type="${t||"text"}"${t==="file"?' accept="image/jpeg,image/png,image/webp,application/pdf"':""}>`}</label><br>`;
 async function jalankan(btn,fn){const s=$("#status");btn.disabled=true;s.textContent="Mengirim…";try{s.textContent=await fn()||"Berhasil ✅"}catch(e){s.textContent="Gagal: "+e.message}btn.disabled=false}
-const nilai=()=>Object.fromEntries([...document.querySelectorAll("#f input:not([type=file]),#f textarea")].map(e=>[e.name,e.value.trim()]));
+const nilai=()=>Object.fromEntries([...document.querySelectorAll("#f input:not([type=file]),#f textarea,#f select")].map(e=>[e.name,e.value.trim()]));
 const karyaLama=pages.menulis;
 pages.menulis=()=>card(`<h3>Kirim karyamu</h3><div id="f">${isian("judul","Judul")+isian("penulis","Nama dan kelas")+isian("jenis","Jenis (puisi, cerpen, poster…)")+isian("isi","Tulisan (boleh kosong jika ada file)","area")+isian("file","Foto atau PDF, maksimal 5 MB","file")}<button onclick="kirimKarya(this)">Kirim</button></div><p id="status"></p><small>Karya tampil setelah disetujui.</small>`)
  +list(D.Mading.filter(r=>/^tampil$/i.test(r.status.trim())),r=>card(`<details><summary>${esc(r.judul)}</summary><small>${esc(r.jenis)} oleh ${esc(r.penulis)}</small><p class="pre">${esc(r.isi)}</p>${url(r.file)?`<a class="btn" target="_blank" href="${url(r.file)}">📎 Buka foto / PDF</a>`:""}</details>`));
@@ -128,7 +128,7 @@ const adm=d=>api({sandi,tab:$("#tab").value,...d});
 function kotak(b){jalankan(b,async()=>{const h=await adm({aksi:"masuk"});$("#isi").innerHTML="<h3>Karya menunggu</h3>"+list(h.karya,x=>card(`<b>${esc(x.r[1])}</b><br>${esc(x.r[2])}<p class="pre">${esc(x.r[4])}</p>${x.r[5]?`<a class="btn" target="_blank" href="https://drive.google.com/file/d/${esc(x.r[5])}/view">Lihat file</a>`:""}<button onclick="putus(this,${x.baris},true)">✅ Tampilkan</button><button onclick="putus(this,${x.baris},false)">❌ Tolak</button>`))+"<h3>Pesan masuk</h3>"+list(h.pesan,r=>card(`<b>${esc(r[1]||"Tanpa nama")}</b> ${esc(r[2])}<br><small>${esc(r[0])}</small><p class="pre">${esc(r[3])}</p>`));return " "})}
 function putus(b,baris,tampil){jalankan(b,async()=>{await adm({aksi:"putuskan",baris,tampil});b.parentNode.remove();return tampil?"Ditampilkan ✅":"Ditolak"})}
 async function form(){const s=$("#status"),box=$("#isi");s.textContent="Memuat…";try{const [h,...rows]=await adm({aksi:"daftar"});
- box.innerHTML=`<div id="f">${h.filter(Boolean).map(k=>isian(esc(k),esc(k),k==="foto"||k==="pdf"||k==="file"?"file":k==="isi"||k==="keterangan"?"area":"text")).join("")}<button onclick="simpan(this)">➕ Tambah</button></div><h3>Isi saat ini</h3>`+rows.map((r,i)=>card(`${esc(r.filter(Boolean).join(" | ").slice(0,160))}<br><button onclick="hapus(this,${i+2})">🗑️ Hapus</button>`)).join("");s.textContent=""}catch(e){s.textContent="Gagal: "+e.message}}
+ box.innerHTML=`<div id="f">${h.filter(Boolean).map(bidang).join("")}<button onclick="simpan(this)">➕ Tambah</button></div><h3>Isi saat ini</h3>`+rows.map((r,i)=>card(`${esc(r.filter(Boolean).join(" | ").slice(0,160))}<br><button onclick="hapus(this,${i+2})">🗑️ Hapus</button>`)).join("");s.textContent=""}catch(e){s.textContent="Gagal: "+e.message}}
 function simpan(b){jalankan(b,async()=>{const files={};for(const e of document.querySelectorAll("#f [type=file]"))if(e.files[0])files[e.name]=await baca(e.files[0]);await adm({aksi:"tambah",isian:nilai(),files});await form();return "Tersimpan ✅ Muat ulang halaman untuk melihatnya."})}
 function hapus(b,baris){if(!b.dataset.yakin){b.dataset.yakin=1;b.textContent="Ketuk lagi untuk menghapus";return}jalankan(b,async()=>{await adm({aksi:"hapus",baris});await form();return "Terhapus ✅"})}
 // PDF Drive dibaca langsung di aplikasi
@@ -141,10 +141,58 @@ const katDari=r=>{const i=KAT.findIndex(k=>k[3]&&k[3].test(r.kategori));return i
 const isiLama=pages.literasi;
 pages.literasi=n=>{if(n===undefined)return `<nav class="menu lit">${KAT.map((k,i)=>`<a href="#literasi-${i}"><span class="ic" style="--c:${k[2]};animation-delay:${i*.3}s">${k[1]}</span>${k[0]}<br><small>${D.Literasi.filter(r=>katDari(r)===i).length} naskah</small></a>`).join("")}</nav>`;
  const semua=D.Literasi;D.Literasi=semua.filter(r=>katDari(r)===n);try{return isiLama()}finally{D.Literasi=semua}};
+// Beranda bisa diubah admin; disimpan di tab Berita Madrasah dengan judul #BERANDA
+const beranda={};
+function pisahBeranda(){D.Berita=D.Berita.filter(r=>{if(r.judul==="#IKON"){beranda.ikon=r.foto;return false}if(r.judul!=="#BERANDA")return true;for(const k of ["isi","tanggal","foto"])if(r[k])beranda[k]=r[k];return false})}
+function pakaiIkon(){const u=beranda.ikon&&foto(beranda.ikon),s=$("#guru svg");if(u&&s)s.outerHTML=`<img class="apung" alt="" src="${u}" style="display:block;margin:auto;width:62px;height:62px;border-radius:50%;object-fit:cover">`}
+function ubahIkon(b){jalankan(b,async()=>{const f=$("[name=ikonBaru]").files[0];if(!f)throw Error("Pilih foto dulu.");await api({sandi,aksi:"tambah",tab:"Berita Madrasah",isian:{judul:"#IKON"},files:{foto:await baca(f)}});return "Tersimpan ✅ Muat ulang halaman."})}
+function pakaiBeranda(){const x=$(".salam");if(!x)return;
+ if(beranda.isi){const b=x.querySelector("b");b.textContent=beranda.isi;b.className="pre";b.style.display="block"}
+ if(beranda.tanggal)x.querySelector("p").textContent=beranda.tanggal;
+ if(beranda.foto&&foto(beranda.foto))x.querySelector(".foto").src=foto(beranda.foto)}
+function ubahBeranda(b){jalankan(b,async()=>{const v=n=>$(`#br [name=${n}]`),f=v("fotoBaru").files[0],isi=v("ucapan").value.trim(),ayat=v("ayat").value.trim();
+ if(!isi&&!ayat&&!f)throw Error("Isi dulu yang ingin diubah.");
+ await api({sandi,aksi:"tambah",tab:"Berita Madrasah",isian:{judul:"#BERANDA",isi,tanggal:ayat},files:f?{foto:await baca(f)}:{}});return "Tersimpan ✅ Muat ulang halaman untuk melihatnya."})}
+const formBeranda=()=>card(`<details><summary>🏠 Ubah Beranda</summary><div id="br"><label>Ucapan selamat datang<br><textarea name="ucapan" rows="4"></textarea></label><label>Ayat / kutipan motivasi<br><textarea name="ayat" rows="3"></textarea></label>${isian("fotoBaru","Foto beranda (maksimal 5 MB)","file")}<button onclick="ubahBeranda(this)">Simpan</button></div><small>Yang dikosongkan tidak berubah.</small></details><details><summary>🧕 Ubah ikon Tanya Bu Laila</summary>${isian("ikonBaru","Foto ikon","file")}<button onclick="ubahIkon(this)">Simpan ikon</button></details>`);
+const adminLama=pages.admin;
+pages.admin=()=>(sandi?formBeranda():"")+adminLama();
+// ===== Berita, Rohis, Tahfiz, Insan Madani =====
+const BARU={Jurnal:"Jurnal Rohis",Prestasi:"Galeri Prestasi",Target:"Target Hafalan",Capaian:"Capaian Hafalan",Insan:"Insan Madani"};
+for(const k in BARU){TAB[k]=BARU[k];demo[k]=[]}
+const KARAKTER=["Religius","Jujur","Disiplin","Tanggung Jawab","Amanah","Sopan Santun","Toleransi","Kerja Keras","Kreatif","Mandiri","Demokratis","Rasa Ingin Tahu","Semangat Kebangsaan","Cinta Tanah Air","Menghargai Prestasi","Bersahabat/Komunikatif","Cinta Damai","Gemar Membaca","Peduli Lingkungan","Peduli Sosial"];
+const gbr=u=>foto(u)?`<a target="_blank" href="${url(u)}"><img alt="" src="${foto(u)}"></a>`:"";
+function media(u){if(!url(u))return "";const y=(u.match(/(?:v=|youtu\.be\/|shorts\/|live\/)([\w-]{11})/)||[])[1],d=drive(u),src=y?"https://www.youtube-nocookie.com/embed/"+y:d?`https://drive.google.com/file/d/${d}/preview`:"";
+ return (src?`<iframe loading="lazy" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" src="${src}"></iframe>`:"")+`<a class="btn" target="_blank" href="${url(u)}">🔗 Buka link</a>`}
+const terbaru=(k,wajib,f)=>list((D[k]||[]).filter(r=>r[wajib]).reverse(),f);
+pages.berita=()=>terbaru("Berita","judul",r=>card(`<h3>${esc(r.judul)}</h3><small>${esc(r.tanggal)}</small>${gbr(r.foto)}<p class="pre">${esc(r.isi)}</p>${media(r.pdf)}${media(r.link)}`));
+const rohisBagian=re=>list(D.Rohis.filter(r=>re.test(r.bagian)),r=>card(`<b>${esc(r.nama)}</b><br>${esc(r.keterangan)}`));
+const SUB={rohis:[
+["Struktur Organisasi","🏛️","#4cc9ff",()=>rohisBagian(/struktur/i)],
+["Program Kerja","🗂️","#5fe08a",()=>rohisBagian(/program/i)],
+["Biodata Pengurus","🧑‍🤝‍🧑","#b58cff",()=>list(D.Pengurus.filter(r=>r.nama),r=>card(`${gbr(r.foto)}<b>${esc(r.nama)}</b><br>${esc(r.jabatan)}, kelas ${esc(r.kelas)}<br><i>${esc(r.moto)}</i>`))],
+["Jurnal Kegiatan","📓","#ff8fb1",()=>terbaru("Jurnal","kegiatan",r=>card(`<h3>${esc(r.kegiatan)}</h3><small>${esc(r.tanggal)}</small>${gbr(r.foto)}<p class="pre">${esc(r.deskripsi)}</p>${media(r.link)}`))],
+["Galeri Prestasi Keagamaan","🏆","#ffc933",()=>terbaru("Prestasi","keterangan",r=>card(`${gbr(r.foto)}<p class="pre">${esc(r.keterangan)}</p>`))]],
+tahfiz:[
+["Target Hafalan","🎯","#35d6c4",()=>terbaru("Target","target",r=>card(`<b>Kelas ${esc(r.kelas)}</b><br>${esc(r.target)}<br><small>${esc(r.keterangan)}</small>`))],
+["Rekap Capaian Siswa","📊","#ff8a65",()=>terbaru("Capaian","capaian",r=>card(`<b>${esc(r.nama)}</b> (${esc(r.kelas)})<br>${esc(r.capaian)}<br><small>${esc(r.tanggal)}</small>`))]]};
+for(const k in SUB)pages[k]=()=>`<nav class="menu lit">${SUB[k].map((m,i)=>`<a href="#${k}-${i}"><span class="ic" style="--c:${m[2]};animation-delay:${i*.3}s">${m[1]}</span>${m[0]}</a>`).join("")}</nav>`;
+pages.insan=()=>{const a=(D.Insan||[]).filter(r=>r.karakter);if(!a.length)return card("Penghargaan bulan ini segera hadir. 🌟");const b=a[a.length-1].bulan;
+ return `<h3>🏅 Siswa Berkarakter ${esc(b)}</h3>`+a.filter(r=>r.bulan===b).slice(-3).map(r=>card(`<h3>${esc(r.nama)}</h3>Kelas ${esc(r.kelas)} • <b>${esc(r.karakter)}</b>${gbr(r.foto)}`)).join("")};
+menus.find(m=>m[0]==="menulis")[1]="Pojok Karya Siswa";
+menus.push(["tahfiz","Tahfiz","📗","#7ee8a8"],["insan","Insan Madani","🏅","#ffd166"]);
+// Galeri Prestasi Keagamaan dipindah ke beranda
+const galeri=SUB.rohis.splice(4,1)[0];
+pages.prestasi=galeri[3];
+menus.push(["prestasi","Galeri Prestasi Keagamaan","🏆","#ffc933"]);
+pages.rohis=()=>`<nav class="menu lit">${SUB.rohis.map((m,i)=>`<a href="#rohis-${i}"><span class="ic" style="--c:${m[2]};animation-delay:${i*.3}s">${m[1]}</span>${m[0]}</a>`).join("")}</nav>`;
+const bidang=k=>k==="karakter"?`<label>karakter<br><select name="karakter">${KARAKTER.map(x=>`<option>${x}</option>`).join("")}</select></label><br>`:isian(esc(k),esc(k),["foto","pdf","file"].includes(k)?"file":["isi","keterangan","deskripsi","capaian","target"].includes(k)?"area":"text");
 const renderLama=render;
-render=function(){const p=location.hash.slice(1),sub=p.match(/^literasi-([0-5])$/);
+render=function(){const p=location.hash.slice(1),sub=p.match(/^literasi-([0-5])$/),s2=p.match(/^(rohis|tahfiz)-([0-4])$/);
+if(!beranda.siap){pisahBeranda();beranda.siap=1}pakaiIkon();
+ if(s2&&SUB[s2[1]][+s2[2]]){const m=SUB[s2[1]][+s2[2]];$("#saldo").textContent="💰 Saldo infak "+rp(saldo());$("#app").innerHTML=`<a class="btn" href="#${s2[1]}">⬅️ Kembali</a><h2>${m[1]} ${m[0]}</h2>`+m[3]();scrollTo(0,0);return}
  if(sub){const k=KAT[+sub[1]];$("#saldo").textContent="💰 Saldo infak "+rp(saldo());$("#app").innerHTML=`<a class="btn" href="#literasi">⬅️ Literasi Islami</a><h2>${k[1]} ${k[0]}</h2>`+pages.literasi(+sub[1]);scrollTo(0,0);return}
- if(p!=="tanya"&&p!=="admin")return renderLama();
+ if(!beranda.siap){pisahBeranda();beranda.siap=1}
+ if(p!=="tanya"&&p!=="admin"){renderLama();pakaiBeranda();return}
  $("#saldo").textContent="💰 Saldo infak "+rp(saldo());$("#app").innerHTML=`<a class="btn" href="#">⬅️ Beranda</a><h2>${p==="tanya"?"Tanya Bu Laila":"Ruang Admin"}</h2>`+pages[p]();scrollTo(0,0);if(p==="admin"&&sandi)form()};
 mulai();
 </script></body></html>
